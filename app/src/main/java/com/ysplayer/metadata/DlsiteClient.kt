@@ -37,10 +37,16 @@ object DlsiteParser {
         val tags = linkedMapOf<String, DownloadedTag>()
         var voiceField = false
         var chineseTagField = false
-        doc.select("tr").forEach { row ->
-            val label = row.selectFirst("th")?.text()?.trim() ?: return@forEach
+        val productInfoRows = doc.select("dl.c-productInfo__gridContext > .c-productInfo__item")
+        val hasProductInfo = productInfoRows.isNotEmpty()
+        val rows = if (hasProductInfo) productInfoRows else doc.select("tr")
+        val labelSelector = if (hasProductInfo) "dt.c-productInfo__key" else "th"
+        val valueSelector = if (hasProductInfo) "dd.c-productInfo__value" else "td"
+        val simplifiedChinese = doc.selectFirst("html")?.attr("lang")?.replace('_', '-')?.equals("zh-CN", true) == true
+        rows.forEach { row ->
+            val label = row.selectFirst(labelSelector)?.text()?.trim() ?: return@forEach
             if (label in setOf("サークル名", "Circle", "社团名", "社團名")) {
-                row.select("td a[href]").forEach { link ->
+                row.select("$valueSelector a[href]").forEach { link ->
                     val url = link.absUrl("href")
                     val maker = Regex("/maker_id/(RG\\d+)(?:[./]|$)").find(url)?.groupValues?.get(1)
                     if (officialUrl(url) && maker != null && link.text().isNotBlank()) {
@@ -49,7 +55,7 @@ object DlsiteParser {
                 }
             } else if (label in setOf("声優", "Voice Actor", "Voice actor", "声优", "聲優")) {
                 voiceField = true
-                row.select("td a[href]").forEach { link ->
+                row.select("$valueSelector a[href]").forEach { link ->
                     val url = link.absUrl("href")
                     val name = link.text().trim()
                     if (officialUrl(url) && "/keyword_creater/" in url && name.isNotEmpty()) {
@@ -57,14 +63,14 @@ object DlsiteParser {
                         voices[id] = CreditCreator(id, "voice", name, url)
                     }
                 }
-            } else if (label == "分类" && doc.selectFirst("html")?.attr("lang")?.replace('_', '-')?.equals("zh-CN", true) == true) {
+            } else if (label == "分类" && simplifiedChinese) {
                 chineseTagField = true
-                row.select("td a[href]").forEach { link ->
+                row.select("$valueSelector a[href]").forEach { link ->
                     val url = link.absUrl("href")
                     val id = Regex("/genre/(\\d+)(?:[/?.]|$)").find(url)?.groupValues?.get(1)
                     if (officialUrl(url) && id != null && link.text().isNotBlank()) tags[id] = DownloadedTag(id, link.text().trim())
                 }
-                require(tags.isNotEmpty() || row.selectFirst("td")?.text().orEmpty().trim() in setOf("", "无", "暂无", "-")) {
+                require(tags.isNotEmpty() || row.selectFirst(valueSelector)?.text().orEmpty().trim() in setOf("", "无", "暂无", "-")) {
                     "中文分类栏解析失败，保留已有标签"
                 }
             }

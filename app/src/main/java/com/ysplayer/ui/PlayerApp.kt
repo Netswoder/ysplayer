@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -80,6 +81,7 @@ fun PlayerApp(vm: LibraryViewModel = viewModel()) {
         var libraryQuery by rememberSaveable { mutableStateOf("") }
         var libraryFilterOpen by remember { mutableStateOf(false) }
         var removeWork by remember { mutableStateOf<Work?>(null) }
+        val libraryState = rememberSaveableStateHolder()
         val libraryRoot = !playerOpen && workId == null && listId == null && tab == 0
         val snackbar = remember { SnackbarHostState() }
         val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -139,8 +141,10 @@ fun PlayerApp(vm: LibraryViewModel = viewModel()) {
                     workId != null -> works.find { it.id == workId }?.let { WorkDetail(vm, it, tracks, playlists, progress, { playerOpen = true }) }
                         ?: EmptyCard("作品已不在库中", "目录可能已重新整理，可返回作品库查看。", "返回作品库") { workId = null }
                     listId != null -> playlists.find { it.id == listId }?.let { PlaylistDetail(vm, it, entries.filter { entry -> entry.playlistId == it.id }, works, tracks, { id -> workId = id }, { listId = null }, { playerOpen = true }) }
-                    tab == 0 -> LibraryPage(works, tracks, progress, { workId = it }, { addSource(false) }, gridLibrary, vm::setGridLibrary,
-                        libraryQuery, libraryFilterOpen, { libraryFilterOpen = false })
+                    tab == 0 -> libraryState.SaveableStateProvider("library") {
+                        LibraryPage(works, tracks, progress, { workId = it }, { addSource(false) }, gridLibrary, vm::setGridLibrary,
+                            libraryQuery, libraryFilterOpen, { libraryFilterOpen = false })
+                    }
                     tab == 1 -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         item { Text("按自己的习惯，组织每一次收听。", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         if (playlists.isEmpty()) item { EmptyCard("还没有播放列表", "在作品详情中添加整部作品或单条轨道。", "新建列表") { createList = true } }
@@ -171,12 +175,12 @@ fun PlayerApp(vm: LibraryViewModel = viewModel()) {
 @Composable
 internal fun LibraryPage(works: List<Work>, tracks: List<Track>, progress: List<Progress>, open: (String) -> Unit, add: () -> Unit,
     grid: Boolean, setGrid: (Boolean) -> Unit, query: String = "", filterOpen: Boolean = false, closeFilter: () -> Unit = {}) {
-    var voices by remember { mutableStateOf(setOf<String>()) }
-    var circles by remember { mutableStateOf(setOf<String>()) }
-    var selectedTags by remember { mutableStateOf(setOf<String>()) }
-    var reviewOnly by remember { mutableStateOf(false) }
-    var favoriteOnly by remember { mutableStateOf(false) }
-    var recent by remember { mutableStateOf(false) }
+    var voices by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var circles by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var selectedTags by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var reviewOnly by rememberSaveable { mutableStateOf(false) }
+    var favoriteOnly by rememberSaveable { mutableStateOf(false) }
+    var recent by rememberSaveable { mutableStateOf(false) }
     val filtered = remember(works, query, reviewOnly, favoriteOnly, voices, circles, selectedTags, recent, progress) { works.filter { work ->
         val matches = listOf(work.title, work.rj, work.voices, work.circles, work.tags).any { it.contains(query, true) }
         matches && (!reviewOnly || work.review.isNotEmpty()) && (!favoriteOnly || work.favorite) &&
@@ -252,7 +256,7 @@ internal fun LibraryPage(works: List<Work>, tracks: List<Track>, progress: List<
             }
         }
     }, confirmButton = { TextButton(onClick = closeFilter) { Text("应用") } }, dismissButton = { TextButton(onClick = {
-        voices = emptySet(); circles = emptySet(); selectedTags = emptySet(); recent = false; favoriteOnly = false; reviewOnly = false; closeFilter()
+        voices = emptyList(); circles = emptyList(); selectedTags = emptyList(); recent = false; favoriteOnly = false; reviewOnly = false; closeFilter()
     }) { Text("清除筛选") } })
 }
 

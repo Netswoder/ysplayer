@@ -25,6 +25,18 @@ class DlsiteParserTest {
         assertTrue(DownloadedTag("503", "低语") in result.tags)
         assertFalse(DlsiteParser.parse(html.replace("lang=\"zh-CN\"", "lang=\"ja\""), "RJ99000001", url).tagsFetched)
     }
+    @Test fun newProductInfoReadsOnlyTheWorksCircleVoicesAndChineseTags() {
+        val html = javaClass.getResourceAsStream("/dlsite/example-zh-product-info.html")!!.bufferedReader().use { it.readText() }
+        val result = DlsiteParser.parse(html, "RJ99000001", "$url?locale=zh_CN")
+        val circle = result.creators.single { it.kind == "circle" }
+        assertEquals("circle:RG99001", circle.id)
+        assertEquals("Example Circle", circle.name)
+        assertEquals(listOf("Actor A", "Actor B"), result.creators.filter { it.kind == "voice" }.map { it.name })
+        assertTrue(result.voiceFieldPresent)
+        assertTrue(result.tagsFetched)
+        assertEquals(listOf(DownloadedTag("497", "ASMR"), DownloadedTag("056", "治愈")), result.tags)
+        assertFalse(DlsiteParser.parse(html.replace("lang=\"zh-CN\"", "lang=\"ja\""), "RJ99000001", url).tagsFetched)
+    }
     @Test fun uncreditedVoiceIsAValidCompletedLookupButBrokenVoiceRowIsNot() {
         val circle = "<tr><th>サークル名</th><td><a href='/maniax/circle/profile/=/maker_id/RG1.html'>Circle</a></td></tr>"
         val result = DlsiteParser.parse("<table>$circle</table>", "RJ99000001", url)
